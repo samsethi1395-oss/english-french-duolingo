@@ -22,6 +22,20 @@ Requires `.env.local` at the project root:
 ANTHROPIC_API_KEY=sk-ant-...
 ```
 
+## Git Workflow
+
+After completing any meaningful unit of work — a new feature, a bug fix, a refactor, or any multi-file change — commit and push immediately. Do not batch unrelated changes into one commit.
+
+```bash
+git add <specific files>
+git commit -m "type: short description"
+git push
+```
+
+Commit message types: `feat`, `fix`, `refactor`, `style`, `docs`, `chore`. Keep the subject line under 72 characters. Use the body for non-obvious reasoning if needed.
+
+Always push after committing so GitHub reflects the latest state and no work is lost.
+
 ## Architecture
 
 ### Data flow
