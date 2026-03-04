@@ -8,6 +8,7 @@ interface UserProgressContextValue {
   markTopicComplete: (topicId: string) => void;
   addXP: (amount: number) => void;
   isTopicComplete: (topicId: string) => boolean;
+  resetProgress: () => void;
 }
 
 const defaultProgress: UserProgress = {
@@ -22,6 +23,7 @@ const UserProgressContext = createContext<UserProgressContextValue>({
   markTopicComplete: () => {},
   addXP: () => {},
   isTopicComplete: () => false,
+  resetProgress: () => {},
 });
 
 export function UserProgressProvider({ children }: { children: React.ReactNode }) {
@@ -32,7 +34,6 @@ export function UserProgressProvider({ children }: { children: React.ReactNode }
       const stored = localStorage.getItem('frenchai-progress');
       if (stored) {
         const parsed: UserProgress = JSON.parse(stored);
-        // Update streak
         const today = new Date().toDateString();
         const yesterday = new Date(Date.now() - 86400000).toDateString();
         if (parsed.lastActiveDate === today) {
@@ -66,6 +67,7 @@ export function UserProgressProvider({ children }: { children: React.ReactNode }
   };
 
   const addXP = (amount: number) => {
+    if (amount <= 0) return;
     save({
       ...progress,
       xp: progress.xp + amount,
@@ -75,8 +77,22 @@ export function UserProgressProvider({ children }: { children: React.ReactNode }
 
   const isTopicComplete = (topicId: string) => progress.completedTopics.includes(topicId);
 
+  const resetProgress = () => {
+    const fresh: UserProgress = {
+      ...defaultProgress,
+      lastActiveDate: new Date().toDateString(),
+      streak: 1,
+    };
+    save(fresh);
+    // Clear all cached exercises from sessionStorage
+    try {
+      const keys = Object.keys(sessionStorage).filter((k) => k.startsWith('lesson-'));
+      keys.forEach((k) => sessionStorage.removeItem(k));
+    } catch { /* ignore */ }
+  };
+
   return (
-    <UserProgressContext.Provider value={{ progress, markTopicComplete, addXP, isTopicComplete }}>
+    <UserProgressContext.Provider value={{ progress, markTopicComplete, addXP, isTopicComplete, resetProgress }}>
       {children}
     </UserProgressContext.Provider>
   );

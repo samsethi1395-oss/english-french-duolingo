@@ -8,17 +8,18 @@ interface Props {
   total: number;
   xpEarned: number;
   levelId: string;
+  onRetry: () => void;
 }
 
-export default function ExerciseResult({ correct, total, xpEarned, levelId }: Props) {
+export default function ExerciseResult({ correct, total, xpEarned, levelId, onRetry }: Props) {
   const canvasRef = useRef<HTMLDivElement>(null);
+  const pct = Math.round((correct / total) * 100);
+  const passed = pct >= 60;
 
   useEffect(() => {
-    // Simple confetti: create colored divs
-    const container = canvasRef.current;
-    if (!container) return;
+    if (!passed) return;
     const colors = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#8b5cf6'];
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 50; i++) {
       const el = document.createElement('div');
       el.className = 'confetti-piece';
       el.style.cssText = `
@@ -31,18 +32,18 @@ export default function ExerciseResult({ correct, total, xpEarned, levelId }: Pr
         border-radius: ${Math.random() > 0.5 ? '50%' : '2px'};
         pointer-events: none;
         z-index: 9999;
-        animation-delay: ${Math.random() * 1}s;
+        animation-delay: ${Math.random() * 0.8}s;
       `;
       document.body.appendChild(el);
       setTimeout(() => el.remove(), 3500);
     }
-  }, []);
+  }, [passed]);
 
-  const pct = Math.round((correct / total) * 100);
-  const passed = pct >= 60;
+  // Score bar segments
+  const segments = Array.from({ length: total }, (_, i) => i < correct);
 
   return (
-    <div ref={canvasRef} className="text-center py-8 space-y-6">
+    <div ref={canvasRef} className="text-center py-6 space-y-6">
       <div className={`text-6xl ${passed ? 'animate-bounce' : ''}`}>
         {passed ? (pct === 100 ? '🏆' : '🎉') : '📚'}
       </div>
@@ -56,14 +57,34 @@ export default function ExerciseResult({ correct, total, xpEarned, levelId }: Pr
         </p>
       </div>
 
-      {passed && (
-        <div className="inline-flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-full px-6 py-3">
+      {/* Answer breakdown bar */}
+      <div className="flex gap-1.5 justify-center">
+        {segments.map((ok, i) => (
+          <div
+            key={i}
+            className={`h-3 flex-1 max-w-[32px] rounded-full ${ok ? 'bg-green-400' : 'bg-red-300'}`}
+          />
+        ))}
+      </div>
+
+      {passed && xpEarned > 0 && (
+        <div className="inline-flex items-center gap-2 bg-yellow-50 border border-yellow-200 rounded-full px-6 py-3">
           <span className="text-yellow-500 text-xl">⭐</span>
-          <span className="font-bold text-blue-700">+{xpEarned} XP earned!</span>
+          <span className="font-bold text-yellow-700">+{xpEarned} XP earned!</span>
         </div>
       )}
 
-      <div className="flex gap-3 justify-center">
+      {!passed && (
+        <p className="text-sm text-gray-400">Score 60% or higher to earn XP. Give it another go!</p>
+      )}
+
+      <div className="flex flex-wrap gap-3 justify-center">
+        <button
+          onClick={onRetry}
+          className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold transition-colors"
+        >
+          🔄 Try Again
+        </button>
         <Link
           href={`/lessons/${levelId}`}
           className="px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-semibold transition-colors"
@@ -72,7 +93,7 @@ export default function ExerciseResult({ correct, total, xpEarned, levelId }: Pr
         </Link>
         <Link
           href="/lessons"
-          className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold transition-colors"
+          className="px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-semibold transition-colors"
         >
           All Lessons
         </Link>

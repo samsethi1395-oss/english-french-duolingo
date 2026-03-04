@@ -8,18 +8,34 @@ interface Props {
   onComplete: (correct: boolean) => void;
 }
 
+// Normalize for comparison: lowercase, trim, remove accents, normalize apostrophes
+function normalize(s: string): string {
+  return s
+    .trim()
+    .toLowerCase()
+    .replace(/['']/g, "'")
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, ''); // strip combining diacritics
+}
+
 export default function FillInBlank({ exercise, onComplete }: Props) {
   const [input, setInput] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [retrying, setRetrying] = useState(false);
 
-  const normalize = (s: string) => s.trim().toLowerCase().replace(/['']/g, "'");
   const isCorrect = normalize(input) === normalize(exercise.answer);
-
   const parts = exercise.sentence.split('___');
 
   const handleSubmit = () => {
     if (!input.trim() || submitted) return;
     setSubmitted(true);
+    setRetrying(false);
+  };
+
+  const handleRetry = () => {
+    setInput('');
+    setSubmitted(false);
+    setRetrying(true);
   };
 
   return (
@@ -40,7 +56,8 @@ export default function FillInBlank({ exercise, onComplete }: Props) {
             onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
             disabled={submitted}
             placeholder={exercise.hint || '...'}
-            className={`inline-block border-b-2 px-2 py-0.5 text-center font-semibold min-w-[80px] focus:outline-none transition-colors ${
+            autoFocus={retrying}
+            className={`inline-block border-b-2 px-2 py-0.5 text-center font-semibold min-w-[100px] focus:outline-none transition-colors ${
               submitted
                 ? isCorrect
                   ? 'border-green-400 text-green-700 bg-green-50'
@@ -69,12 +86,25 @@ export default function FillInBlank({ exercise, onComplete }: Props) {
           <p className={`font-bold mb-1 ${isCorrect ? 'text-green-700' : 'text-red-700'}`}>
             {isCorrect ? '✅ Correct!' : `❌ The answer is: "${exercise.answer}"`}
           </p>
-          <button
-            onClick={() => onComplete(isCorrect)}
-            className="mt-2 px-5 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold hover:bg-blue-700 transition-colors"
-          >
-            Continue →
-          </button>
+          {!isCorrect && normalize(input) !== '' && (
+            <p className="text-sm text-gray-500 mb-2">You wrote: &ldquo;{input}&rdquo;</p>
+          )}
+          <div className="flex gap-2 mt-3">
+            {!isCorrect && (
+              <button
+                onClick={handleRetry}
+                className="px-4 py-2 bg-white border border-red-300 text-red-600 rounded-lg text-sm font-bold hover:bg-red-50 transition-colors"
+              >
+                Try again
+              </button>
+            )}
+            <button
+              onClick={() => onComplete(isCorrect)}
+              className="px-5 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold hover:bg-blue-700 transition-colors"
+            >
+              Continue →
+            </button>
+          </div>
         </div>
       )}
     </div>

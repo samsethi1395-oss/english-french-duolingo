@@ -13,6 +13,7 @@ export default function Navbar() {
     { href: '/translate', label: 'Translate' },
     { href: '/speech', label: 'Speech' },
     { href: '/lessons', label: 'Lessons' },
+    { href: '/progress', label: 'Progress' },
   ];
 
   return (

@@ -6,7 +6,7 @@ import { useSpeechSynthesis } from '@/hooks/useSpeechSynthesis';
 
 interface Props {
   exercise: FlashcardExercise;
-  onComplete: () => void;
+  onComplete: (correct: boolean) => void;
 }
 
 export default function Flashcard({ exercise, onComplete }: Props) {
@@ -14,8 +14,8 @@ export default function Flashcard({ exercise, onComplete }: Props) {
   const { speak, speaking } = useSpeechSynthesis();
 
   const handleFlip = () => {
-    setFlipped((f) => !f);
     if (!flipped) {
+      setFlipped(true);
       setTimeout(() => speak(exercise.back), 300);
     }
   };
@@ -52,21 +52,34 @@ export default function Flashcard({ exercise, onComplete }: Props) {
         </div>
       </div>
 
-      <div className="flex gap-3 justify-center">
-        <button
-          onClick={() => speak(exercise.back)}
-          disabled={speaking}
-          className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-sm font-medium transition-colors disabled:opacity-50"
-        >
-          🔊 Hear it
-        </button>
-        <button
-          onClick={onComplete}
-          className="px-6 py-2 bg-green-500 hover:bg-green-600 text-white rounded-xl text-sm font-bold transition-colors"
-        >
-          Got it! ✓
-        </button>
-      </div>
+      {!flipped ? (
+        <p className="text-center text-sm text-gray-400">Click the card to reveal the answer</p>
+      ) : (
+        <div className="space-y-2">
+          <p className="text-center text-sm font-medium text-gray-500 mb-3">Did you know this?</p>
+          <div className="flex gap-3 justify-center">
+            <button
+              onClick={() => speak(exercise.back)}
+              disabled={speaking}
+              className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-sm font-medium transition-colors disabled:opacity-50"
+            >
+              🔊 Hear it
+            </button>
+            <button
+              onClick={() => onComplete(false)}
+              className="px-5 py-2 bg-red-100 hover:bg-red-200 text-red-700 rounded-xl text-sm font-bold transition-colors border border-red-200"
+            >
+              ✗ Not yet
+            </button>
+            <button
+              onClick={() => onComplete(true)}
+              className="px-5 py-2 bg-green-500 hover:bg-green-600 text-white rounded-xl text-sm font-bold transition-colors"
+            >
+              ✓ Got it!
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState, use } from 'react';
+import { useEffect, useState, use, useCallback } from 'react';
 import Link from 'next/link';
 import { Exercise, ExerciseType } from '@/types';
 import { getLevelById, getTopicById } from '@/data/curriculum';
 import ExerciseRouter from '@/components/exercises/ExerciseRouter';
 import { notFound } from 'next/navigation';
+import { useUserProgress } from '@/context/UserProgressContext';
 
 interface Props {
   params: Promise<{ levelId: string; topicId: string }>;
@@ -19,23 +20,27 @@ export default function TopicPage({ params }: Props) {
 
   if (!level || !topic) notFound();
 
+  const { isTopicComplete } = useUserProgress();
   const [exercises, setExercises] = useState<Exercise[] | null>(null);
   const [exerciseType, setExerciseType] = useState<ExerciseType>(topic.exerciseTypes[0]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [key, setKey] = useState(0); // remount ExerciseRouter on retry
+  const [routerKey, setRouterKey] = useState(0);
 
   const cacheKey = `lesson-${topicId}-${exerciseType}`;
 
-  const loadExercises = async (type: ExerciseType, bust = false) => {
+  const loadExercises = useCallback(async (type: ExerciseType, bust = false) => {
     if (!bust) {
       try {
-        const cached = sessionStorage.getItem(cacheKey);
+        const cached = sessionStorage.getItem(`lesson-${topicId}-${type}`);
         if (cached) {
           setExercises(JSON.parse(cached));
+          setRouterKey((k) => k + 1);
           return;
         }
       } catch { /* ignore */ }
+    } else {
+      try { sessionStorage.removeItem(`lesson-${topicId}-${type}`); } catch { /* ignore */ }
     }
 
     setLoading(true);
@@ -50,22 +55,22 @@ export default function TopicPage({ params }: Props) {
       });
       if (!res.ok) throw new Error('Generation failed');
       const data = await res.json();
-      sessionStorage.setItem(cacheKey, JSON.stringify(data.exercises));
+      sessionStorage.setItem(`lesson-${topicId}-${type}`, JSON.stringify(data.exercises));
       setExercises(data.exercises);
-      setKey((k) => k + 1);
+      setRouterKey((k) => k + 1);
     } catch {
       setError('Failed to load exercises. Check your API key and try again.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [levelId, topicId]);
 
   useEffect(() => {
     loadExercises(exerciseType);
-  }, [exerciseType]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [exerciseType, loadExercises]);
 
-  const handleTypeChange = (type: ExerciseType) => {
-    setExerciseType(type);
+  const handleRetry = () => {
+    loadExercises(exerciseType, true);
   };
 
   return (
@@ -77,6 +82,7 @@ export default function TopicPage({ params }: Props) {
         <Link href={`/lessons/${levelId}`} className={`hover:text-blue-600 ${level.color}`}>{levelId}</Link>
         <span>›</span>
         <span className="text-gray-700 font-medium">{topic.title}</span>
+        {isTopicComplete(topicId) && <span className="text-green-500 text-base ml-1">✅</span>}
       </div>
 
       {/* Topic header */}
@@ -96,7 +102,7 @@ export default function TopicPage({ params }: Props) {
           {topic.exerciseTypes.map((type) => (
             <button
               key={type}
-              onClick={() => handleTypeChange(type)}
+              onClick={() => setExerciseType(type)}
               className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
                 exerciseType === type
                   ? 'bg-blue-600 text-white'
@@ -112,14 +118,14 @@ export default function TopicPage({ params }: Props) {
       {/* Loading skeleton */}
       {loading && (
         <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-8 space-y-4 animate-pulse">
-          <div className="h-4 bg-gray-100 rounded w-1/4" />
-          <div className="h-32 bg-gray-100 rounded-xl" />
+          <div className="h-2.5 bg-gray-100 rounded-full w-full mb-6" />
+          <div className="h-36 bg-gray-100 rounded-xl" />
           <div className="space-y-2">
             {[1, 2, 3, 4].map((i) => (
               <div key={i} className="h-12 bg-gray-100 rounded-xl" />
             ))}
           </div>
-          <p className="text-center text-sm text-gray-400">Generating exercises with AI...</p>
+          <p className="text-center text-sm text-gray-400 pt-2">Generating exercises with AI...</p>
         </div>
       )}
 
@@ -140,10 +146,11 @@ export default function TopicPage({ params }: Props) {
       {exercises && !loading && (
         <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
           <ExerciseRouter
-            key={key}
+            key={routerKey}
             exercises={exercises}
             topicId={topicId}
             levelId={levelId}
+            onRetry={handleRetry}
           />
         </div>
       )}
